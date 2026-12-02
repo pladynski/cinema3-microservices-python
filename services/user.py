@@ -2,7 +2,17 @@ from services import root_dir, nice_json
 from flask import Flask
 from werkzeug.exceptions import NotFound, ServiceUnavailable
 import json
-import requests
+import os
+from websockets.exceptions import WebSocketException
+from graft_pypi_cinema_bookings import GraftConfig as BookingsGraftConfig
+from graft_pypi_cinema_bookings.bookings_graft import BookingService
+from graft_pypi_cinema_movies import GraftConfig as MoviesGraftConfig
+from graft_pypi_cinema_movies.movies_graft import MovieService
+
+BookingsGraftConfig.host = os.environ.get("BOOKINGS_GRAFT_HOST", "ws://127.0.0.1:5103/ws")
+BookingsGraftConfig.stateless = True
+MoviesGraftConfig.host = os.environ.get("MOVIES_GRAFT_HOST", "ws://127.0.0.1:5101/ws")
+MoviesGraftConfig.stateless = True
 
 
 app = Flask(__name__)
@@ -49,29 +59,27 @@ def user_bookings(username):
         raise NotFound("User '{}' not found.".format(username))
 
     try:
-        users_bookings = requests.get("http://127.0.0.1:5003/bookings/{}".format(username))
-    except requests.exceptions.ConnectionError:
+        users_bookings = BookingService.get_bookings(username)
+    except WebSocketException:
         raise ServiceUnavailable("The Bookings service is unavailable.")
 
-    if users_bookings.status_code == 404:
+    if not users_bookings:
         raise NotFound("No bookings were found for {}".format(username))
-
-    users_bookings = users_bookings.json()
 
     # For each booking, get the rating and the movie title
     result = {}
-    for date, movies in users_bookings.iteritems():
+    for booking in users_bookings:
+        date, movies = booking.date, booking.movies
         result[date] = []
         for movieid in movies:
             try:
-                movies_resp = requests.get("http://127.0.0.1:5001/movies/{}".format(movieid))
-            except requests.exceptions.ConnectionError:
+                movies_resp = MovieService.get_movie(movieid)
+            except WebSocketException:
                 raise ServiceUnavailable("The Movie service is unavailable.")
-            movies_resp = movies_resp.json()
             result[date].append({
-                "title": movies_resp["title"],
-                "rating": movies_resp["rating"],
-                "uri": movies_resp["uri"]
+                "title": movies_resp.title,
+                "rating": movies_resp.rating,
+                "uri": movies_resp.uri
             })
 
     return nice_json(result)
