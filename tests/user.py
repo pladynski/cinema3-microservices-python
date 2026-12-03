@@ -1,28 +1,26 @@
 import unittest
-import requests
+from graft_pypi_cinema_user import GraftConfig
+from graft_pypi_cinema_user.user import UserService
+
+GraftConfig.host = "ws://127.0.0.1:5100/ws"
+GraftConfig.stateless = True
 
 
 class TestUserService(unittest.TestCase):
-    def setUp(self):
-        self.url = "http://127.0.0.1:5000/users"
-
     def test_user_records(self):
-        for username, expected in GOOD_RESPONSES.iteritems():
-            actual_reply = requests.get("{}/{}".format(self.url, username))
-            actual_reply = actual_reply.json()
-
+        for username, expected in GOOD_RESPONSES.items():
+            user = UserService.get_user(username)
+            actual_reply = {"id": user.id, "name": user.name, "last_active": user.last_active}
             self.assertEqual(actual_reply, expected,
                              "Got {} user record but expected {}".format(
                                  actual_reply, expected
                              ))
 
     def test_user_not_found(self):
-        """ Test /users/<username> for non-existent user"""
+        """ Test get_user for a non-existent user"""
         invalid_user = "jim_the_duck_guy"
-        actual_reply = requests.get("{}/{}".format(self.url, invalid_user))
-        self.assertEqual(actual_reply.status_code, 404,
-                         "Got {} but expected 404".format(
-                             actual_reply.status_code))
+        with self.assertRaises(Exception):
+            UserService.get_user(invalid_user)
 
 GOOD_RESPONSES = {
   "chris_rivers" : {

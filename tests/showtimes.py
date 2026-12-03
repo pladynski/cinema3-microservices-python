@@ -1,35 +1,29 @@
 import unittest
-import requests
+from graft_pypi_cinema_showtimes import GraftConfig
+from graft_pypi_cinema_showtimes.showtimes import ShowtimesService
+
+GraftConfig.host = "ws://127.0.0.1:5102/ws"
+GraftConfig.stateless = True
 
 
 class TestShowTimesService(unittest.TestCase):
-    def setUp(self):
-        self.url = "http://127.0.0.1:5002/showtimes"
-
     def test_showtimes_records(self):
-        """ Test /showtimes/<date> for all known showtimes"""
-        for date, expected in GOOD_RESPONSES.iteritems():
-            reply = requests.get("{}/{}".format(self.url, date))
-            actual_reply = reply.json()
-
+        """ Test get_showtimes(date) for all known showtimes"""
+        for date, expected in GOOD_RESPONSES.items():
+            actual_reply = ShowtimesService.get_showtimes(date).movies
             self.assertEqual(len(actual_reply), len(expected),
                              "Got {} showtimes but expected {}".format(
                                  len(actual_reply), len(expected)
                              ))
-
-            # Use set because the order doesn't matter
             self.assertEqual(set(actual_reply), set(expected),
                              "Got {} but expected {}".format(
                                  actual_reply, expected))
 
-
     def test_not_found(self):
-        """ Test /showtimes/<date> for non-existent dates"""
-        invalid_date = 20490101
-        actual_reply = requests.get("{}/{}".format(self.url, invalid_date))
-        self.assertEqual(actual_reply.status_code, 404,
-                         "Got {} but expected 404".format(
-                             actual_reply.status_code))
+        """ Test get_showtimes for a non-existent date"""
+        invalid_date = "20490101"
+        with self.assertRaises(Exception):
+            ShowtimesService.get_showtimes(invalid_date)
 
 GOOD_RESPONSES = {
     "20151130": [

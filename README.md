@@ -5,8 +5,9 @@ Overview
 ========
 
 Cinema 3 is an example project which demonstrates the use of microservices for a fictional movie theater. 
-The Cinema 3 backend is powered by 4 microservices, all of which happen to be written in Python using 
-Flask. For more information, you can refer to the blog post here: https://codeahoy.com/2016/07/10/writing-microservices-in-python-using-flask/
+The Cinema 3 backend is powered by 4 microservices, all of which happen to be written in Python and
+hosted by [Graftcode](https://www.graftcode.com) Gateway (`gg`). The original write-up of this sample
+(REST + Flask) is here: https://codeahoy.com/2016/07/10/writing-microservices-in-python-using-flask/
 
  * Movie Service: Provides information like movie ratings, title, etc.
  * Show Times Service: Provides show times information.
@@ -16,7 +17,7 @@ Flask. For more information, you can refer to the blog post here: https://codeah
 Requirements
 ===========
 
-* Python 2.7 (Showtimes Service), Python 3 + [gg](https://www.graftcode.com) (Movie, Booking and User Services)
+* Python 3 + [Graftcode Gateway](https://www.graftcode.com) (`gg`)
 * Works on Linux, Windows, Mac OSX and (quite possibly) BSD.
 
 Install
@@ -31,10 +32,14 @@ $ make install
 Starting and Stopping Services
 ==============================
 
-Graftcode Gateway is needed for the Movie and Booking services: `curl -fsSL grft.dev/get/gg | sh`.
-`make launch` starts each of them with `gg` in its own process. Install the generated grafts
-(`graft-pypi-cinema-movies`, `graft-pypi-cinema-bookings`) with the `pip install ...` commands that `gg` prints,
-and run the User Service with Python 3 (`PYTHONPATH=. python services/user.py`).
+Install Graftcode Gateway with `curl -fsSL grft.dev/get/gg | sh`.
+`make launch` starts all four services with `gg`, each in its own process (movies :5101, showtimes :5102,
+bookings :5103, user :5100). Start them a few seconds apart so they do not race on `.graftcode/Binaries.zip`.
+If gg cannot find libpython, set `HYPERTUBE_PYTHON_RUNTIME_PATH` to your `libpython3.x.so`.
+Install the generated grafts with the `pip install ...` commands that each `gg` prints
+(`graft-pypi-cinema-movies`, `graft-pypi-cinema-showtimes`, `graft-pypi-cinema-bookings`, `graft-pypi-cinema-user`).
+The User Service calls Movie and Booking through those grafts (`MOVIES_GRAFT_HOST` / `BOOKINGS_GRAFT_HOST`).
+Install the movie and booking grafts *before* starting the User `gg`, so the User module can import them.
 To launch the services:
 
 <code>
@@ -58,35 +63,12 @@ Hosted by Graftcode Gateway (`services/movies/movies.py`). Public method (no RES
     MovieService.get_movie(movieid: str) -> MovieDto   # id, title, rating, director, uri
     raises an error for an unknown movie id
 
-## Showtimes Service (port 5002)
+## Showtimes Service (gg port 5102)
 
-This service is used get a list of movies playing on a certain date.
+Hosted by Graftcode Gateway (`services/showtimes/showtimes.py`). Public method (no REST routes any more):
 
-To lookup all showtimes, hit: `http://127.0.0.1:5002/showtimes`
-
-
-    GET /showtimes
-    Returns a list of all showtimes by date.
-    
-    {
-    "20151130": [
-        "720d006c-3a57-4b6a-b18f-9b713b073f3c", 
-        "a8034f44-aee4-44cf-b32c-74cf452aaaae", 
-        "39ab85e5-5e8e-4dc5-afea-65dc368bd7ab"
-    ], 
-    ...... output truncated ...... 
-
-To get movies playing on a certain date:
-
-    GET /showtimes/20151201
-    Returns all movies playing on the date.
-
-    [
-        "267eedb8-0f5d-42d5-8f43-72426b9fb3e6", 
-        "7daf7208-be4d-4944-a3ae-c1c2f516f3e6", 
-        "39ab85e5-5e8e-4dc5-afea-65dc368bd7ab", 
-        "a8034f44-aee4-44cf-b32c-74cf452aaaae"
-    ]
+    ShowtimesService.get_showtimes(date: str) -> ShowtimesDto   # date, movies
+    raises an error for an unknown date
 
 ## Booking Service (gg port 5103)
 
@@ -94,43 +76,22 @@ Hosted by Graftcode Gateway (`services/bookings/bookings.py`). Public method (no
 
     BookingService.get_bookings(username: str) -> list[BookingDto]   # date, movies; [] if none
 
-## User Service (port 5000)
+## User Service (gg port 5100)
 
-This service returns information about the users of Cinema 3 and also provides movie suggestions to the 
-users. It communicates with other services to retrieve booking or movie information.
+Hosted by Graftcode Gateway (`services/user/user.py`). Public methods (no REST routes any more).
+Looks up users in `database/users.json` and calls the Movie and Booking services through generated grafts:
 
-To get a list of all the users in the system, hit: `http://127.0.0.1:5000/users`
-
-    GET /users
-    Returns a list of all users in the database.
-    
-    {
-        "chris_rivers": {
-            "id": "chris_rivers", 
-            "last_active": 1360031010, 
-            "name": "Chris Rivers"
-        }, 
-        ...... output truncated ...... 
-
-To lookup information about a user:
-
-    GET /users/michael_scott
-    {
-        "id": "michael_scott", 
-        "last_active": 1360031625, 
-        "name": "Michael Scott"
-    }
-    
-To get suggested movies for a user:
-
-    GET /users/michael_scott/suggested
+    UserService.get_user(username: str) -> UserDto   # id, name, last_active
+    UserService.get_user_bookings(username: str) -> list[UserBookingDto]
+        # date + list of {title, rating, uri}; raises if the user is unknown or has no bookings
+        # raises ConnectionError if the Booking or Movie service is down
 
 Graftcode version
 =================
 
-The Movie and Booking services no longer have Flask routes: their handlers are public methods that `gg` hosts
-(ports 5101 and 5103, separate processes). The User Service calls them through the generated grafts
-(`GraftConfig.host`, env `MOVIES_GRAFT_HOST` / `BOOKINGS_GRAFT_HOST`) instead of `requests`, and still serves REST on 5000.
-Each service has a `pyproject.toml` next to its code because `gg` needs it to name the graft.
+There is no Flask and no REST left: each of the four services is a set of public methods hosted by `gg`
+in its own process (user :5100, movies :5101, showtimes :5102, bookings :5103). Each service directory has
+its own `pyproject.toml`, because `gg` 1.5.1 can only take the package name from a canonical pyproject
+in the module directory (two services cannot share one folder with two toml files).
 More: https://www.graftcode.com · https://docs.graftcode.com
 Graftcode is free to use without an account. Only the Enterprise edition is paid.
