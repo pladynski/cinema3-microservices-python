@@ -1,16 +1,16 @@
 import unittest
-import requests
+from graft_pypi_cinema_bookings import GraftConfig
+from graft_pypi_cinema_bookings.bookings import BookingService
+
+GraftConfig.host = "ws://127.0.0.1:5103/ws"
+GraftConfig.stateless = True
 
 
 class TestBookingService(unittest.TestCase):
-    def setUp(self):
-        self.url = "http://127.0.0.1:5003/bookings"
-
     def test_booking_records(self):
         """ Test /bookings/<username> for all known bookings"""
-        for date, expected in GOOD_RESPONSES.iteritems():
-            reply = requests.get("{}/{}".format(self.url, date))
-            actual_reply = reply.json()
+        for date, expected in GOOD_RESPONSES.items():
+            actual_reply = {b.date: b.movies for b in BookingService.get_bookings(date)}
 
             self.assertEqual(len(actual_reply), len(expected),
                              "Got {} booking but expected {}".format(
@@ -25,10 +25,9 @@ class TestBookingService(unittest.TestCase):
     def test_not_found(self):
         """ Test /showtimes/<date> for non-existent users"""
         invalid_user = "jim_the_duck_guy"
-        actual_reply = requests.get("{}/{}".format(self.url, invalid_user))
-        self.assertEqual(actual_reply.status_code, 404,
-                         "Got {} but expected 404".format(
-                             actual_reply.status_code))
+        actual_reply = BookingService.get_bookings(invalid_user)
+        self.assertEqual(actual_reply, [],
+                         "Got {} but expected no bookings".format(actual_reply))
 
 GOOD_RESPONSES = {
   "chris_rivers": {

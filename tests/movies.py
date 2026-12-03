@@ -1,25 +1,25 @@
 import unittest
-import requests
+from graft_pypi_cinema_movies import GraftConfig
+from graft_pypi_cinema_movies.movies import MovieService
+
+GraftConfig.host = "ws://127.0.0.1:5101/ws"
+GraftConfig.stateless = True
 
 
 class TestMoviesService(unittest.TestCase):
-    def setUp(self):
-        self.url = "http://127.0.0.1:5001/movies"
-
     def test_all_movie_records(self):
         """ Test /movies/<movieid> for all known movies"""
-        for movieid, expected in GOOD_RESPONSES.iteritems():
+        for movieid, expected in GOOD_RESPONSES.items():
             expected['uri'] = "/movies/{}".format(movieid)
-            reply = requests.get("{}/{}".format(self.url, movieid))
-            actual_reply = reply.json()
-            self.assertEqual( set(actual_reply.items()), set(expected.items()))
+            movie = MovieService.get_movie(movieid)
+            actual_reply = {"id": movie.id, "title": movie.title, "rating": movie.rating,
+                            "director": movie.director, "uri": movie.uri}
+            self.assertEqual(set(actual_reply.items()), set(expected.items()))
 
     def test_not_found(self):
         invalid_movie_id = "b18f"
-        actual_reply = requests.get("{}/{}".format(self.url, invalid_movie_id))
-        self.assertEqual(actual_reply.status_code, 404,
-                    "Got {} but expected 404".format(
-                        actual_reply.status_code))
+        with self.assertRaises(Exception):
+            MovieService.get_movie(invalid_movie_id)
 
 
 GOOD_RESPONSES = {

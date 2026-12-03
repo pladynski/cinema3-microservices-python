@@ -5,9 +5,9 @@ import json
 import os
 from websockets.exceptions import WebSocketException
 from graft_pypi_cinema_bookings import GraftConfig as BookingsGraftConfig
-from graft_pypi_cinema_bookings.bookings_graft import BookingService
+from graft_pypi_cinema_bookings.bookings import BookingService
 from graft_pypi_cinema_movies import GraftConfig as MoviesGraftConfig
-from graft_pypi_cinema_movies.movies_graft import MovieService
+from graft_pypi_cinema_movies.movies import MovieService
 
 BookingsGraftConfig.host = os.environ.get("BOOKINGS_GRAFT_HOST", "ws://127.0.0.1:5103/ws")
 BookingsGraftConfig.stateless = True

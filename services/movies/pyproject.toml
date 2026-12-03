@@ -1,6 +1,5 @@
 [project]
 name = "cinema-movies"
 version = "1.0.0"
-description = "Cinema 3 Movie Service exposed with Graftcode (wraps services/movies.py)"
 requires-python = ">=3.8"
 dependencies = ["Flask"]
